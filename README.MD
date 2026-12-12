@@ -128,3 +128,257 @@ npm prisma validate
 ```sh
 npm run dev
 ```
+
+
+---
+# Comandos e passo a passo na VPS
+
+
+### 1 - Adquirir vps
+
+### 2 - Adquirir domínio
+
+### 3 - Configurar DNS
+
+- Tipo: A
+
+- Nome: [nome subdominio]
+
+- Valor: <IP do seu servidor>
+
+### 4 - Colocar projeto no GitHub
+
+### 5 - Acessar servidor
+
+### 6 - Instalar node e pm2
+
+Baixar o node.js
+
+``` sh
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+
+```
+
+Instalar
+``` sh
+sudo apt install -y nodejs
+```
+Instalar o pm2 responsável por deixar a API no ar
+``` sh
+npm i -g pm2
+```
+
+### 7 - clonar projeto
+``` sh
+mkdir api
+cd api/
+git clone https://github.com/matheusbattisti/apinodedeploy.git .
+
+```
+
+### 8 - criar dotenv
+``` sh
+vim .env
+```
+Conteudo 
+```shell
+
+DATABASE_URL="file:../db/data.sqlite"
+PORT=3000
+
+```
+
+
+### 9 - instalar dependencias do projeto pacotes e rodar prisma
+
+Criar a pasta de dependencias _**node_modules**_
+``` sh
+npm i
+```
+Rodar comando do Prisma, inicialização de configuração do prisma
+``` sh
+npm run prisma:generate
+```
+
+Cria a estrutura do banco de dados
+
+``` sh
+npm run prisma:migrate
+```
+
+### 10 - rodar pm2
+
+``` sh
+pm2 start npm --name "api" -- run start
+```
+
+Deixa salva e quando reiniciar o server vaisubir o serviço
+``` sh
+pm2 save  
+```
+
+``` sh
+pm2 startup
+```
+
+Ver se esta online
+
+``` sh
+pm2 list
+```
+
+### 11 - Configurar nginx
+
+Instalação
+``` sh
+sudo apt install -y nginx
+```
+
+Habilitar
+``` sh
+sudo systemctl enable nginx
+
+```
+
+Iniciar
+``` sh
+sudo systemctl start nginx
+```
+
+Status
+``` sh
+sudo systemctl status nginx
+```
+
+### 12 - configurar sites-available
+
+``` sh
+sudo vim /etc/nginx/sites-available/api.meudominiolegal.com.br
+```
+ 
+Conteudo
+
+``` shell
+server {
+listen 80;
+server_name api.meudominiolegal.com.br;
+
+  location ^~ /.well-known/acme-challenge/ {
+
+      root /var/www/html;
+      default_type "text/plain";
+  }
+ 
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+  }
+ 
+}
+```
+Criar link simbolico para site-enabled
+
+``` sh
+sudo ln -s /etc/nginx/sites-available/api.meudominioelegal.com.br /etc/nginx/sites-enabled/
+```
+Remover o arquivo default de exemplo
+
+``` sh
+sudo rm -f /etc/nginx/sites-enabled/default
+```
+
+Testar a configuração
+
+``` sh
+sudo nginx -t
+```
+
+Reiniciar serviço
+
+``` sh
+sudo systemctl reload nginx
+
+```
+
+Testar acesso 
+
+ ``` sh
+curl -I http://api.matheusbattisti.com.br/health
+```
+
+
+### 12+1 - configurar ssl
+
+
+``` sh
+sudo apt install -y certbot python3-certbot-nginx
+```
+
+``` sh
+sudo certbot --nginx -d api.meudominio.com.br
+```
+ 
+``` sh
+sudo nginx -t && sudo systemctl reload nginx
+```
+ 
+``` sh
+curl -I https://api.matheusbattisti.com.br/health
+```
+
+
+
+Conteudo para configurar https
+
+ARQUIVO:
+
+
+``` shell
+server {
+server_name api.meudominiolegal.com.br;
+ 
+  location ^~ /.well-known/acme-challenge/ {
+ 
+    root /var/www/html;
+    default_type "text/plain";
+  }
+ 
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+  }
+ 
+ 
+  listen 443 ssl; # managed by Certbot
+  ssl_certificate /etc/letsencrypt/live/api.meudominiolegal.com.br/fullchain.pem; # managed by Certbot
+  ssl_certificate_key /etc/letsencrypt/live/api.meudominiolegal.com.br/privkey.pem; # managed by Certbot
+  include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+  ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+ 
+}
+server {
+  if ($host = api.meudominiolegal.com.br) {
+    return 301 https://$host$request_uri;
+  } # managed by Certbot
+ 
+ 
+listen 80;
+server_name api.meudominiolegal.com.br;
+  return 404; # managed by Certbot
+ 
+ 
+}
+```
+
+### 14 - testar no thunder client os end points
+
+
+Concluídos
